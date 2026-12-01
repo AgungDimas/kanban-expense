@@ -1,8 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useWalletStore } from '../stores/walletStore'
 import { useBoardStore } from '../stores/boardStore'
-import { formatRupiah } from '../utils/formatters'
+import { formatRupiah, getDueDateUrgency } from '../utils/formatters'
 import {
   Wallet,
   Plus,
@@ -14,6 +14,10 @@ import {
   Download,
   Eye,
   EyeOff,
+  Bell,
+  AlertCircle,
+  Clock,
+  CheckCircle2,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -28,12 +32,55 @@ const emit = defineEmits([
   'openWalletManageModal',
   'openCategoryManageModal',
   'changeTab',
+  'cardClick',
 ])
 
 const walletStore = useWalletStore()
 const boardStore = useBoardStore()
 
 const totalBalance = computed(() => walletStore.totalBalance)
+
+// Notification Bell state & urgent bills computation
+const isNotifOpen = ref(false)
+const notifRef = ref(null)
+
+const urgentBills = computed(() => {
+  const list = []
+  for (const col of boardStore.columns) {
+    if (col.deducts_balance || !col.cards) continue
+    for (const card of col.cards) {
+      if (!card.due_date || card.paid_at) continue
+      const urgency = getDueDateUrgency(card.due_date, false)
+      if (urgency && (urgency.isOverdue || urgency.isToday || urgency.isSoon)) {
+        list.push({
+          card,
+          urgency,
+          columnName: col.name,
+        })
+      }
+    }
+  }
+  return list.sort((a, b) => new Date(a.card.due_date) - new Date(b.card.due_date))
+})
+
+function handleSelectBill(card) {
+  isNotifOpen.value = false
+  emit('cardClick', card)
+}
+
+function handleClickOutside(e) {
+  if (notifRef.value && !notifRef.value.contains(e.target)) {
+    isNotifOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleClickOutside)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside)
+})
 </script>
 
 <template>
@@ -126,6 +173,83 @@ const totalBalance = computed(() => walletStore.totalBalance)
 
         <!-- Action Buttons -->
         <div class="flex items-center gap-2 flex-wrap">
+          <!-- Notification Bell Popover -->
+          <div ref="notifRef" class="relative">
+            <button
+              @click.stop="isNotifOpen = !isNotifOpen"
+              title="Pengingat tagihan jatuh tempo"
+              class="relative p-2 text-slate-600 hover:text-indigo-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl shadow-2xs transition-all cursor-pointer"
+            >
+              <Bell class="w-4 h-4" :class="urgentBills.length > 0 ? 'text-amber-600' : 'text-slate-500'" />
+              <span
+                v-if="urgentBills.length > 0"
+                class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs animate-pulse"
+              >
+                {{ urgentBills.length }}
+              </span>
+            </button>
+
+            <Transition
+              enter-active-class="transition duration-150 ease-out"
+              enter-from-class="opacity-0 scale-95 -translate-y-1"
+              enter-to-class="opacity-100 scale-100 translate-y-0"
+              leave-active-class="transition duration-100 ease-in"
+              leave-from-class="opacity-100 scale-100 translate-y-0"
+              leave-to-class="opacity-0 scale-95 -translate-y-1"
+            >
+              <div
+                v-if="isNotifOpen"
+                class="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden"
+              >
+                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <Bell class="w-4 h-4 text-indigo-600" />
+                    <span class="text-xs font-bold text-slate-800">Pengingat Jatuh Tempo</span>
+                  </div>
+                  <span
+                    v-if="urgentBills.length > 0"
+                    class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"
+                  >
+                    {{ urgentBills.length }} mendesak
+                  </span>
+                </div>
+
+                <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  <button
+                    v-for="item in urgentBills"
+                    :key="item.card.id"
+                    @click="handleSelectBill(item.card)"
+                    class="w-full text-left px-4 py-3 hover:bg-indigo-50/50 transition-colors flex items-start justify-between gap-2 cursor-pointer"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="text-xs font-bold text-slate-800 truncate">{{ item.card.title }}</p>
+                      <div class="flex items-center gap-1.5 mt-1">
+                        <span
+                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border"
+                          :class="item.urgency.badgeClass"
+                        >
+                          <AlertCircle v-if="item.urgency.isOverdue || item.urgency.isToday" class="w-2.5 h-2.5" />
+                          <Clock v-else class="w-2.5 h-2.5" />
+                          {{ item.urgency.label }}
+                        </span>
+                        <span class="text-[10px] text-slate-400 truncate">{{ item.card.wallet_name }}</span>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-slate-900 shrink-0">
+                      {{ formatRupiah(item.card.amount, walletStore.isPrivacyMode) }}
+                    </span>
+                  </button>
+
+                  <div v-if="urgentBills.length === 0" class="p-6 text-center text-xs text-slate-400 space-y-1.5">
+                    <CheckCircle2 class="w-7 h-7 mx-auto text-emerald-400" />
+                    <p class="font-semibold text-slate-600">Semua aman terkendali!</p>
+                    <p class="text-[11px]">Tidak ada tagihan yang jatuh tempo dalam 3 hari ke depan.</p>
+                  </div>
+                </div>
+              </div>
+            </Transition>
+          </div>
+
           <button
             @click="emit('openCategoryManageModal')"
             title="Kelola kategori pengeluaran dan batas budget"

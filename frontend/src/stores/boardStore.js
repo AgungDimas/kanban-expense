@@ -276,5 +276,66 @@ export const useBoardStore = defineStore('board', {
         this.showToast(errDetail, 'error')
       }
     },
+
+    /**
+     * Quick 1-click Pay: moves an unpaid card directly into the deducts_balance=true column.
+     */
+    async quickPayCard(card) {
+      const paidCol = this.columns.find((c) => c.deducts_balance)
+      if (!paidCol) {
+        this.showToast('Kolom Lunas tidak ditemukan.', 'error')
+        return false
+      }
+      const sourceCol = this.columns.find((c) => c.id === card.column)
+      if (!sourceCol || sourceCol.id === paidCol.id) {
+        return false
+      }
+
+      const walletStore = useWalletStore()
+      const previousColumnsSnapshot = JSON.parse(JSON.stringify(this.columns))
+      const previousWalletsSnapshot = JSON.parse(JSON.stringify(walletStore.wallets))
+
+      const newPosition =
+        paidCol.cards.length > 0
+          ? Number(paidCol.cards[paidCol.cards.length - 1].position || 0) + 1000
+          : 1000
+
+      // Optimistically move in state
+      const cardIndex = sourceCol.cards.findIndex((c) => c.id === card.id)
+      if (cardIndex !== -1) {
+        const [movedCard] = sourceCol.cards.splice(cardIndex, 1)
+        movedCard.column = paidCol.id
+        movedCard.position = newPosition
+        paidCol.cards.push(movedCard)
+      }
+
+      walletStore.updateBalanceOptimistic(card.wallet, -Number(card.amount))
+
+      try {
+        const response = await apiClient.patch(`/expenses/${card.id}/move/`, {
+          target_column_id: paidCol.id,
+          new_position: newPosition,
+        })
+        const { card: updatedCard, wallet: updatedWallet } = response.data
+        const idx = paidCol.cards.findIndex((c) => c.id === card.id)
+        if (idx !== -1) {
+          paidCol.cards[idx] = updatedCard
+        }
+        if (updatedWallet) {
+          walletStore.syncWallet(updatedWallet)
+        }
+        this.showToast(`"${card.title}" berhasil dibayar & ditandai Lunas!`, 'success')
+        return updatedCard
+      } catch (err) {
+        this.columns = previousColumnsSnapshot
+        walletStore.setWalletsState(previousWalletsSnapshot)
+        const errDetail =
+          err.response?.data?.balance ||
+          err.response?.data?.detail ||
+          'Gagal melunasi tagihan. Periksa saldo dompet Anda.'
+        this.showToast(errDetail, 'error')
+        throw err
+      }
+    },
   },
 })

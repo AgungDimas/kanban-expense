@@ -63,7 +63,7 @@ const totalWishlist = computed(() => {
         <div class="min-w-0">
           <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block truncate">Tagihan Pending</span>
           <span class="text-sm sm:text-base font-extrabold text-amber-700 tracking-tight truncate block">
-            {{ formatRupiah(totalUnpaid) }}
+            {{ formatRupiah(totalUnpaid, walletStore.isPrivacyMode) }}
           </span>
         </div>
       </div>
@@ -76,7 +76,7 @@ const totalWishlist = computed(() => {
         <div class="min-w-0">
           <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block truncate">Total Terbayar</span>
           <span class="text-sm sm:text-base font-extrabold text-indigo-700 tracking-tight truncate block">
-            {{ formatRupiah(totalPaid) }}
+            {{ formatRupiah(totalPaid, walletStore.isPrivacyMode) }}
           </span>
         </div>
       </div>
@@ -89,7 +89,7 @@ const totalWishlist = computed(() => {
         <div class="min-w-0">
           <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block truncate">Wishlist Target</span>
           <span class="text-sm sm:text-base font-extrabold text-purple-700 tracking-tight truncate block">
-            {{ formatRupiah(totalWishlist) }}
+            {{ formatRupiah(totalWishlist, walletStore.isPrivacyMode) }}
           </span>
         </div>
       </div>

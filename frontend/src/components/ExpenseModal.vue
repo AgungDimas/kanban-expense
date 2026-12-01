@@ -16,6 +16,10 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  defaultDueDate: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['close'])
@@ -62,12 +66,24 @@ watch(
         column: defaultCol,
         wallet: defaultWallet,
         category: boardStore.categories[0]?.id || null,
-        due_date: '',
+        due_date: props.defaultDueDate || '',
         notes: '',
       }
     }
   }
 )
+
+const amountPresets = [
+  { label: '+25rb', value: 25000 },
+  { label: '+50rb', value: 50000 },
+  { label: '+100rb', value: 100000 },
+  { label: '+500rb', value: 500000 },
+]
+
+function addPresetAmount(addVal) {
+  const current = Number(form.value.amount || 0)
+  form.value.amount = String(current + addVal)
+}
 
 // Watch columns list so form.column is set as soon as columns are loaded
 watch(
@@ -270,6 +286,26 @@ async function handleSubmit() {
               class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-bold text-slate-900"
               required
             />
+            <!-- Quick Preset Amount Chips -->
+            <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+              <button
+                v-for="preset in amountPresets"
+                :key="preset.value"
+                type="button"
+                @click="addPresetAmount(preset.value)"
+                class="px-2 py-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 rounded-lg transition-colors cursor-pointer"
+              >
+                {{ preset.label }}
+              </button>
+              <button
+                v-if="form.amount"
+                type="button"
+                @click="form.amount = ''"
+                class="px-2 py-1 text-[10px] font-semibold text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
           </div>
 
           <!-- Column & Wallet Grid with CustomSelect -->

@@ -137,6 +137,23 @@ async function handleSaveEdit() {
   }
 }
 
+async function handleQuickPay() {
+  if (!props.card) return
+  isSubmitting.value = true
+  errorMessage.value = ''
+  try {
+    await boardStore.quickPayCard(props.card)
+    emit('close')
+  } catch (err) {
+    errorMessage.value =
+      err.response?.data?.balance ||
+      err.response?.data?.detail ||
+      'Gagal memproses pembayaran. Pastikan saldo dompet mencukupi.'
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
 async function handleDeleteCard() {
   isDeleteConfirmOpen.value = false
   try {
@@ -308,7 +325,7 @@ async function handleDeleteCard() {
           </div>
 
           <!-- Action Buttons -->
-          <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2 pt-4 border-t border-slate-100 flex-wrap">
             <button
               @click="isDeleteConfirmOpen = true"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
@@ -317,13 +334,25 @@ async function handleDeleteCard() {
               <span>Hapus Kartu</span>
             </button>
 
-            <button
-              @click="isEditing = true"
-              class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
-            >
-              <Edit3 class="w-3.5 h-3.5" />
-              <span>Ubah Rincian</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                v-if="currentColumn && !currentColumn.deducts_balance"
+                @click="handleQuickPay"
+                :disabled="isSubmitting"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <CheckCircle2 class="w-3.5 h-3.5" />
+                <span>{{ isSubmitting ? 'Memproses...' : 'Bayar / Lunas' }}</span>
+              </button>
+
+              <button
+                @click="isEditing = true"
+                class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                <Edit3 class="w-3.5 h-3.5" />
+                <span>Ubah Rincian</span>
+              </button>
+            </div>
           </div>
         </div>
 

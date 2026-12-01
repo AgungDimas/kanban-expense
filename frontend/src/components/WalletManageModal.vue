@@ -328,7 +328,7 @@ async function executeDelete() {
                   <div>
                     <h4 class="text-xs font-bold text-slate-800">{{ w.name }}</h4>
                     <p class="text-xs font-extrabold text-emerald-700 mt-0.5">
-                      {{ formatRupiah(w.balance) }}
+                      {{ formatRupiah(w.balance, walletStore.isPrivacyMode) }}
                     </p>
                   </div>
                 </div>
@@ -489,7 +489,7 @@ async function executeDelete() {
         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
           <span class="font-semibold text-slate-500">Total Saldo Semua Dompet:</span>
           <span class="text-sm font-extrabold text-slate-900">
-            {{ formatRupiah(walletStore.totalBalance) }}
+            {{ formatRupiah(walletStore.totalBalance, walletStore.isPrivacyMode) }}
           </span>
         </div>
       </div>

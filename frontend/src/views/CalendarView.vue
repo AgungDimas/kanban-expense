@@ -255,13 +255,13 @@ const monthlyTotals = computed(() => {
         <div
           v-for="cell in calendarGrid"
           :key="cell.isoDate"
-          class="min-h-28 p-2 flex flex-col justify-between transition-colors"
+          class="group/cell min-h-28 p-2 flex flex-col justify-between transition-colors"
           :class="[
             cell.isCurrentMonth ? 'bg-white' : 'bg-slate-50/50',
             cell.isoDate === todayIso ? 'ring-2 ring-indigo-500/50 ring-inset bg-indigo-50/20' : '',
           ]"
         >
-          <!-- Cell Top (Date Number) -->
+          <!-- Cell Top (Date Number & Quick Add) -->
           <div class="flex items-center justify-between mb-1">
             <span
               class="w-6 h-6 rounded-lg text-xs flex items-center justify-center font-bold"
@@ -276,12 +276,21 @@ const monthlyTotals = computed(() => {
               {{ cell.dateNum }}
             </span>
 
-            <span
-              v-if="cell.cards.length > 0"
-              class="text-[10px] font-semibold text-slate-400"
-            >
-              {{ cell.cards.length }} item
-            </span>
+            <div class="flex items-center gap-1">
+              <span
+                v-if="cell.cards.length > 0"
+                class="text-[10px] font-semibold text-slate-400"
+              >
+                {{ cell.cards.length }} item
+              </span>
+              <button
+                @click.stop="emit('openExpenseModal', cell.isoDate)"
+                :title="`Tambah tagihan untuk ${cell.isoDate}`"
+                class="opacity-0 group-hover/cell:opacity-100 p-0.5 rounded-md text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer"
+              >
+                <Plus class="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           <!-- Cards Stack on this Date -->

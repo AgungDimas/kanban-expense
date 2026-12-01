@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useBoardStore } from './stores/boardStore'
 import { useWalletStore } from './stores/walletStore'
 import Header from './components/Header.vue'
@@ -21,6 +21,7 @@ const activeTab = ref('kanban')
 
 const isExpenseModalOpen = ref(false)
 const selectedColumnIdForModal = ref(null)
+const selectedDueDateForModal = ref('')
 const isWalletManageModalOpen = ref(false)
 const isCategoryManageModalOpen = ref(false)
 
@@ -28,8 +29,9 @@ const isCategoryManageModalOpen = ref(false)
 const isCardDetailOpen = ref(false)
 const selectedCard = ref(null)
 
-function openExpenseModal(columnId = null) {
-  selectedColumnIdForModal.value = columnId
+function openExpenseModal(columnId = null, dueDate = '') {
+  selectedColumnIdForModal.value = typeof columnId === 'number' ? columnId : null
+  selectedDueDateForModal.value = typeof dueDate === 'string' ? dueDate : ''
   isExpenseModalOpen.value = true
 }
 
@@ -46,12 +48,43 @@ function handleCardClick(card) {
   isCardDetailOpen.value = true
 }
 
+function handleGlobalKeydown(e) {
+  if (e.key === 'Escape') {
+    isExpenseModalOpen.value = false
+    isWalletManageModalOpen.value = false
+    isCategoryManageModalOpen.value = false
+    isCardDetailOpen.value = false
+    return
+  }
+
+  const tag = e.target?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+    return
+  }
+
+  const anyModalOpen =
+    isExpenseModalOpen.value ||
+    isWalletManageModalOpen.value ||
+    isCategoryManageModalOpen.value ||
+    isCardDetailOpen.value
+
+  if (!anyModalOpen && (e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault()
+    openExpenseModal()
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', handleGlobalKeydown)
   await Promise.all([
     boardStore.fetchBoard(),
     boardStore.fetchCategories(),
     walletStore.fetchWallets(),
   ])
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown)
 })
 </script>
 
@@ -61,9 +94,10 @@ onMounted(async () => {
     <Header
       :active-tab="activeTab"
       @change-tab="(tab) => activeTab = tab"
-      @open-expense-modal="openExpenseModal"
+      @open-expense-modal="() => openExpenseModal()"
       @open-wallet-manage-modal="openWalletManageModal"
       @open-category-manage-modal="openCategoryManageModal"
+      @card-click="handleCardClick"
     />
 
     <!-- Quick Stats Bar (shown on Kanban) -->
@@ -94,7 +128,7 @@ onMounted(async () => {
         <div v-else-if="activeTab === 'calendar'" key="calendar" class="flex-1 overflow-y-auto">
           <CalendarView
             @card-click="handleCardClick"
-            @open-expense-modal="openExpenseModal"
+            @open-expense-modal="(dueDate) => openExpenseModal(null, dueDate)"
           />
         </div>
 
@@ -109,6 +143,7 @@ onMounted(async () => {
     <ExpenseModal
       :is-open="isExpenseModalOpen"
       :default-column-id="selectedColumnIdForModal"
+      :default-due-date="selectedDueDateForModal"
       @close="isExpenseModalOpen = false"
     />
 
