@@ -18,6 +18,7 @@ import {
   Tag,
   AlertCircle,
   Save,
+  Copy,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -154,6 +155,20 @@ async function handleQuickPay() {
   }
 }
 
+async function handleDuplicateCard() {
+  if (!props.card) return
+  isSubmitting.value = true
+  errorMessage.value = ''
+  try {
+    await boardStore.duplicateExpense(props.card.id)
+    emit('close')
+  } catch (err) {
+    errorMessage.value = err.response?.data?.detail || 'Gagal menduplikat kartu.'
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
 async function handleDeleteCard() {
   isDeleteConfirmOpen.value = false
   try {
@@ -262,7 +277,7 @@ async function handleDeleteCard() {
               {{ card.title }}
             </h2>
             <div class="text-2xl font-black text-indigo-600 tracking-tight mt-1.5">
-              {{ formatRupiah(card.amount) }}
+              {{ formatRupiah(card.amount, walletStore.isPrivacyMode) }}
             </div>
           </div>
 
@@ -326,13 +341,25 @@ async function handleDeleteCard() {
 
           <!-- Action Buttons -->
           <div class="flex items-center justify-between gap-2 pt-4 border-t border-slate-100 flex-wrap">
-            <button
-              @click="isDeleteConfirmOpen = true"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-            >
-              <Trash2 class="w-3.5 h-3.5" />
-              <span>Hapus Kartu</span>
-            </button>
+            <div class="flex items-center gap-1">
+              <button
+                @click="isDeleteConfirmOpen = true"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+                <span>Hapus</span>
+              </button>
+
+              <button
+                @click="handleDuplicateCard"
+                :disabled="isSubmitting"
+                title="Buat salinan tagihan ini"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <Copy class="w-3.5 h-3.5" />
+                <span>Duplikat</span>
+              </button>
+            </div>
 
             <div class="flex items-center gap-2">
               <button

@@ -241,3 +241,46 @@ def transfer_wallet_balance(from_wallet_id: int, to_wallet_id: int, amount: Deci
 
         return from_wallet, to_wallet
 
+
+def duplicate_card(card_id: int) -> ExpenseCard:
+    """
+    Duplicate an existing expense card for recurring monthly bills or quick copying.
+    - If the source card is in a deducts_balance=True column, place the duplicate
+      into the preferred non-deducting column (so it starts as unpaid without deducting balance).
+    - Otherwise keep it in the same non-deducting column.
+    - Clears paid_at and places the copy at the bottom of the target column.
+    """
+    with transaction.atomic():
+        try:
+            source = ExpenseCard.objects.select_related("column", "wallet", "category").get(id=card_id)
+        except ExpenseCard.DoesNotExist:
+            raise ValidationError({"detail": f"Kartu dengan ID {card_id} tidak ditemukan."})
+
+        target_column = source.column
+        if target_column.deducts_balance:
+            unpaid_col = (
+                BoardColumn.objects.filter(deducts_balance=False)
+                .order_by("-order", "-id")
+                .first()
+            )
+            if unpaid_col:
+                target_column = unpaid_col
+
+        max_pos = ExpenseCard.objects.filter(column=target_column).aggregate(max_pos=Max("position"))["max_pos"]
+        next_pos = (max_pos or 0.0) + 1000.0
+
+        cloned = ExpenseCard.objects.create(
+            user=source.user,
+            column=target_column,
+            wallet=source.wallet,
+            category=source.category,
+            title=f"{source.title} (Salinan)",
+            amount=source.amount,
+            notes=source.notes,
+            due_date=source.due_date,
+            paid_at=None,
+            position=next_pos,
+        )
+        return cloned
+
+

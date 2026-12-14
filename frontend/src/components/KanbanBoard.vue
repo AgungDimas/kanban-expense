@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import draggable from 'vuedraggable'
 import { useBoardStore } from '../stores/boardStore'
 import { useWalletStore } from '../stores/walletStore'
-import { formatRupiah } from '../utils/formatters'
+import { formatRupiah, getDueDateUrgency } from '../utils/formatters'
 import ExpenseCard from './ExpenseCard.vue'
 import ConfirmModal from './ui/ConfirmModal.vue'
 import {
@@ -17,6 +17,7 @@ import {
   Filter,
   X,
   ArrowUpDown,
+  AlertCircle,
 } from 'lucide-vue-next'
 
 const emit = defineEmits(['openExpenseModalWithColumn', 'cardClick'])
@@ -36,16 +37,24 @@ const cardToDelete = ref(null)
 const searchQuery = ref('')
 const filterCategory = ref(null)
 const filterWallet = ref(null)
+const filterUrgentOnly = ref(false)
 const sortBy = ref('default') // 'default' | 'amount-desc' | 'amount-asc' | 'due-asc'
 
 const isFilterActive = computed(() => {
-  return searchQuery.value.trim() !== '' || filterCategory.value !== null || filterWallet.value !== null || sortBy.value !== 'default'
+  return (
+    searchQuery.value.trim() !== '' ||
+    filterCategory.value !== null ||
+    filterWallet.value !== null ||
+    filterUrgentOnly.value ||
+    sortBy.value !== 'default'
+  )
 })
 
 function clearFilters() {
   searchQuery.value = ''
   filterCategory.value = null
   filterWallet.value = null
+  filterUrgentOnly.value = false
   sortBy.value = 'default'
 }
 
@@ -68,7 +77,7 @@ function getSortedCards(cards) {
   return sorted
 }
 
-function isCardMatchingFilter(card) {
+function isCardMatchingFilter(card, colDeductsBalance = false) {
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.toLowerCase()
     const matchTitle = card.title.toLowerCase().includes(q)
@@ -80,6 +89,13 @@ function isCardMatchingFilter(card) {
   }
   if (filterWallet.value !== null && card.wallet !== filterWallet.value) {
     return false
+  }
+  if (filterUrgentOnly.value) {
+    if (colDeductsBalance || card.paid_at || !card.due_date) return false
+    const urgency = getDueDateUrgency(card.due_date, false)
+    if (!urgency || (!urgency.isOverdue && !urgency.isToday && !urgency.isSoon)) {
+      return false
+    }
   }
   return true
 }
@@ -152,16 +168,32 @@ async function executeDeleteCard() {
   await boardStore.deleteExpense(id, column)
 }
 
-function getColumnTotal(cards) {
+async function handleQuickPayCard(card) {
+  try {
+    await boardStore.quickPayCard(card)
+  } catch (err) {
+    // Toast is already handled in boardStore
+  }
+}
+
+async function handleDuplicateCard(card) {
+  try {
+    await boardStore.duplicateExpense(card.id)
+  } catch (err) {
+    // Toast is already handled in boardStore
+  }
+}
+
+function getColumnTotal(cards, colDeductsBalance = false) {
   if (!cards) return 0
   return cards
-    .filter((c) => isCardMatchingFilter(c))
+    .filter((c) => isCardMatchingFilter(c, colDeductsBalance))
     .reduce((sum, c) => sum + Number(c.amount || 0), 0)
 }
 
-function getVisibleCardsCount(cards) {
+function getVisibleCardsCount(cards, colDeductsBalance = false) {
   if (!cards) return 0
-  return cards.filter((c) => isCardMatchingFilter(c)).length
+  return cards.filter((c) => isCardMatchingFilter(c, colDeductsBalance)).length
 }
 </script>
 
@@ -222,6 +254,21 @@ function getVisibleCardsCount(cards) {
           </select>
         </div>
 
+        <!-- Filter Urgent Only Toggle Pill -->
+        <button
+          @click="filterUrgentOnly = !filterUrgentOnly"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer"
+          :class="
+            filterUrgentOnly
+              ? 'bg-rose-50 text-rose-700 border-rose-300 shadow-2xs'
+              : 'bg-slate-50/50 text-slate-600 border-slate-200 hover:bg-slate-100'
+          "
+          title="Tampilkan hanya tagihan yang lewat jatuh tempo atau <= 3 hari lagi"
+        >
+          <AlertCircle class="w-3.5 h-3.5" :class="filterUrgentOnly ? 'text-rose-600' : 'text-slate-400'" />
+          <span>Jatuh Tempo Mendesak</span>
+        </button>
+
         <!-- Reset Button -->
         <button
           v-if="isFilterActive"
@@ -271,7 +318,7 @@ function getVisibleCardsCount(cards) {
                   {{ col.name }}
                 </h2>
                 <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-200/80 text-slate-700">
-                  {{ getVisibleCardsCount(col.cards) }}
+                  {{ getVisibleCardsCount(col.cards, col.deducts_balance) }}
                 </span>
               </div>
 
@@ -298,7 +345,7 @@ function getVisibleCardsCount(cards) {
             <div class="flex items-center justify-between text-xs text-slate-500 font-medium pt-1">
               <span>Subtotal:</span>
               <span class="font-bold text-slate-800">
-                {{ formatRupiah(getColumnTotal(col.cards)) }}
+                {{ formatRupiah(getColumnTotal(col.cards, col.deducts_balance), walletStore.isPrivacyMode) }}
               </span>
             </div>
           </div>
@@ -333,11 +380,13 @@ function getVisibleCardsCount(cards) {
             >
               <template #item="{ element }">
                 <ExpenseCard
-                  v-show="isCardMatchingFilter(element)"
+                  v-show="isCardMatchingFilter(element, col.deducts_balance)"
                   :card="element"
                   :is-paid="col.deducts_balance"
                   @click="emit('cardClick', element)"
                   @delete="promptDeleteCard"
+                  @quick-pay="handleQuickPayCard"
+                  @duplicate="handleDuplicateCard"
                 />
               </template>
             </draggable>

@@ -337,5 +337,27 @@ export const useBoardStore = defineStore('board', {
         throw err
       }
     },
+
+    /**
+     * Duplicate an existing card (useful for monthly recurring bills).
+     */
+    async duplicateExpense(cardId) {
+      try {
+        const response = await apiClient.post(`/expenses/${cardId}/duplicate/`)
+        const newCard = response.data.card
+
+        const col = this.columns.find((c) => c.id === newCard.column)
+        if (col) {
+          col.cards.push(newCard)
+        }
+
+        this.showToast(response.data.detail || `Kartu "${newCard.title}" berhasil diduplikat!`, 'success')
+        return newCard
+      } catch (err) {
+        const errDetail = err.response?.data?.detail || 'Gagal menduplikat kartu pengeluaran.'
+        this.showToast(errDetail, 'error')
+        throw err
+      }
+    },
   },
 })

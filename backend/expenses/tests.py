@@ -284,3 +284,45 @@ class KanbanExpenseTests(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_duplicate_paid_card_goes_to_unpaid_without_deducting(self):
+        """Duplicating a card in a deducts_balance=True column places copy in unpaid column without touching wallet."""
+        paid_card = ExpenseCard.objects.create(
+            user=self.user,
+            column=self.col_paid,
+            wallet=self.wallet,
+            category=self.category,
+            title="Listrik PLN",
+            amount=Decimal("45000.00"),
+            notes="Token bulanan",
+            position=100.0,
+            paid_at=timezone.now(),
+        )
+
+        response = self.client.post(f"/api/expenses/{paid_card.id}/duplicate/", format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal("100000.00"))
+
+        new_card_data = response.data["card"]
+        self.assertEqual(new_card_data["column"], self.col_unpaid.id)
+        self.assertIsNone(new_card_data["paid_at"])
+        self.assertEqual(new_card_data["title"], "Listrik PLN (Salinan)")
+
+    def test_duplicate_unpaid_card_stays_in_same_column(self):
+        """Duplicating an unpaid card keeps it in its original non-deducting column."""
+        card = ExpenseCard.objects.create(
+            user=self.user,
+            column=self.col_wishlist,
+            wallet=self.wallet,
+            category=self.category,
+            title="Keyboard Baru",
+            amount=Decimal("250000.00"),
+            position=100.0,
+        )
+
+        response = self.client.post(f"/api/expenses/{card.id}/duplicate/", format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["card"]["column"], self.col_wishlist.id)
+        self.assertEqual(ExpenseCard.objects.count(), 2)
+

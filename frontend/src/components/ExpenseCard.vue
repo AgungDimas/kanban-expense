@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import { useWalletStore } from '../stores/walletStore'
 import { formatRupiah, formatDate, getDueDateUrgency } from '../utils/formatters'
-import { Calendar, CheckCircle2, Wallet, Trash2, GripVertical, AlertCircle, Clock } from 'lucide-vue-next'
+import { Calendar, CheckCircle2, Wallet, Trash2, GripVertical, AlertCircle, Clock, Copy } from 'lucide-vue-next'
 
 const props = defineProps({
   card: {
@@ -14,9 +15,11 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['delete', 'click'])
+const emit = defineEmits(['delete', 'click', 'quick-pay', 'duplicate'])
 
-const formattedAmount = computed(() => formatRupiah(props.card.amount))
+const walletStore = useWalletStore()
+
+const formattedAmount = computed(() => formatRupiah(props.card.amount, walletStore.isPrivacyMode))
 const formattedDueDate = computed(() => formatDate(props.card.due_date))
 const formattedPaidDate = computed(() => formatDate(props.card.paid_at))
 const dueUrgency = computed(() => getDueDateUrgency(props.card.due_date, props.isPaid || !!props.card.paid_at))
@@ -53,13 +56,31 @@ const dueUrgency = computed(() => getDueDateUrgency(props.card.due_date, props.i
         </span>
       </div>
 
-      <button
-        @click.stop="emit('delete', card)"
-        title="Hapus Kartu"
-        class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition-all cursor-pointer"
-      >
-        <Trash2 class="w-3.5 h-3.5" />
-      </button>
+      <!-- Quick Hover Actions: Pay, Duplicate, Delete -->
+      <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          v-if="!isPaid && !card.paid_at"
+          @click.stop="emit('quick-pay', card)"
+          title="Bayar Cepat (Tandai Lunas)"
+          class="text-slate-400 hover:text-emerald-600 p-1 rounded-md hover:bg-emerald-50 transition-all cursor-pointer"
+        >
+          <CheckCircle2 class="w-3.5 h-3.5" />
+        </button>
+        <button
+          @click.stop="emit('duplicate', card)"
+          title="Duplikat Kartu"
+          class="text-slate-400 hover:text-indigo-600 p-1 rounded-md hover:bg-indigo-50 transition-all cursor-pointer"
+        >
+          <Copy class="w-3.5 h-3.5" />
+        </button>
+        <button
+          @click.stop="emit('delete', card)"
+          title="Hapus Kartu"
+          class="text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition-all cursor-pointer"
+        >
+          <Trash2 class="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
 
     <!-- Title -->

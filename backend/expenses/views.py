@@ -23,6 +23,7 @@ from .services import (
     delete_card,
     update_card,
     transfer_wallet_balance,
+    duplicate_card,
 )
 
 
@@ -198,6 +199,21 @@ class ExpenseCardViewSet(viewsets.ModelViewSet):
                 "wallet": WalletSerializer(wallet).data,
             },
             status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=["post"], url_path="duplicate")
+    def duplicate(self, request, pk=None):
+        """
+        POST /api/expenses/{id}/duplicate/
+        Duplicates an existing expense card into an unpaid/source column.
+        """
+        cloned = duplicate_card(card_id=pk)
+        return Response(
+            {
+                "detail": f"Kartu '{cloned.title}' berhasil diduplikat.",
+                "card": ExpenseCardSerializer(cloned).data,
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 

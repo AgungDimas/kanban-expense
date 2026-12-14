@@ -111,6 +111,16 @@ const overallBudgetPercent = computed(() => {
   return Math.round((totalMonthlyPaid.value / totalMonthlyBudget.value) * 100)
 })
 
+const totalUnpaidPending = computed(() => {
+  return allCards.value
+    .filter((c) => !c.is_paid)
+    .reduce((sum, c) => sum + Number(c.amount || 0), 0)
+})
+
+const projectedNetBalance = computed(() => {
+  return walletStore.totalBalance - totalUnpaidPending.value
+})
+
 // Donut chart calculation for Category Breakdown
 const donutSlices = computed(() => {
   const total = totalMonthlyPaid.value
@@ -212,11 +222,16 @@ const donutSlices = computed(() => {
       <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
         <span class="text-xs font-semibold text-slate-500">Sisa Likuiditas Dompet</span>
         <div class="text-lg font-extrabold text-emerald-600">
-          {{ formatRupiah(walletStore.totalBalance) }}
+          {{ formatRupiah(walletStore.totalBalance, walletStore.isPrivacyMode) }}
         </div>
         <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-          <span class="text-slate-500">Jumlah Dompet:</span>
-          <span class="font-bold text-slate-700">{{ walletStore.wallets.length }} Dompet</span>
+          <span class="text-slate-500">Setelah Tagihan Pending:</span>
+          <span
+            class="font-bold"
+            :class="projectedNetBalance >= 0 ? 'text-emerald-600' : 'text-rose-600'"
+          >
+            {{ formatRupiah(projectedNetBalance, walletStore.isPrivacyMode) }}
+          </span>
         </div>
       </div>
     </div>
@@ -400,18 +415,18 @@ const donutSlices = computed(() => {
                 <span class="text-xs font-bold text-slate-800">{{ w.name }}</span>
               </div>
               <span class="text-xs font-extrabold text-emerald-700">
-                {{ formatRupiah(w.balance) }}
+                {{ formatRupiah(w.balance, walletStore.isPrivacyMode) }}
               </span>
             </div>
 
             <div class="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/60 text-slate-500">
               <span>Pengeluaran Lunas:</span>
-              <span class="font-semibold text-slate-800">{{ formatRupiah(w.totalSpent) }}</span>
+              <span class="font-semibold text-slate-800">{{ formatRupiah(w.totalSpent, walletStore.isPrivacyMode) }}</span>
             </div>
 
             <div class="flex items-center justify-between text-[11px] text-slate-500">
               <span>Tagihan Belum Bayar:</span>
-              <span class="font-semibold text-amber-700">{{ formatRupiah(w.pendingSpent) }}</span>
+              <span class="font-semibold text-amber-700">{{ formatRupiah(w.pendingSpent, walletStore.isPrivacyMode) }}</span>
             </div>
           </div>
         </div>
